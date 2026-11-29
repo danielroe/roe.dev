@@ -129,8 +129,6 @@ const [{ data: currentLocation }, { data: upcomingConferences }, { data: streams
                     width="320"
                     height="168"
                     decoding="async"
-                    :fetchpriority="index === 0 ? 'high' : undefined"
-                    :preload="index === 0 ? { fetchPriority: 'high' } : index < 2"
                     :loading="index > 1 ? 'lazy' : 'eager'"
                     :alt="`Still thumbnail for ${video.title}`"
                     :src="video.thumbnail"
