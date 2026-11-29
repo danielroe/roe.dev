@@ -413,12 +413,6 @@ export default defineNuxtConfig({
     routes: ['/rss.xml', '/llms.txt', '/llms-full.txt'],
   },
 
-  scripts: {
-    defaultScriptOptions: {
-      bundle: true,
-    },
-  },
-
   social: {
     networks: {
       bluesky: {

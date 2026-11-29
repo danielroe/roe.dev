@@ -24,10 +24,6 @@ describe('project sizes', () => {
     rootDir,
     'node_modules/.cache/bundle-test-client-manifest.json',
   )
-  const buildCacheDir = join(rootDir, 'node_modules/.cache/nuxt/.nuxt')
-
-  const cleanBuildCache = () =>
-    fsp.rm(buildCacheDir, { recursive: true, force: true })
 
   const stats = {
     client: { totalBytes: 0, files: [] as string[] },
@@ -35,7 +31,6 @@ describe('project sizes', () => {
   }
 
   beforeAll(async () => {
-    await cleanBuildCache()
     execSync('pnpm nuxt build', {
       cwd: rootDir,
       env: {
@@ -107,31 +102,6 @@ describe('project sizes', () => {
         "sharp",
       ]
     `)
-  })
-
-  it('emits every script asset it references', { timeout: 120 * 1000 }, async () => {
-    const env = { ...process.env, NODE_ENV: 'production', DISABLE_PRERENDER: 'true' }
-    delete env.TEST
-    delete env.VITEST
-    await cleanBuildCache()
-    execSync('pnpm nuxt build', { cwd: rootDir, env })
-
-    const references = new Set<string>()
-    for (const dir of [publicDir, serverDir]) {
-      for (const file of await globby('**/*.{js,mjs}', { cwd: dir })) {
-        const code = await fsp.readFile(join(dir, file), 'utf8')
-        for (const [reference] of code.matchAll(/\/_scripts\/assets\/[\w.-]+\.js/g)) {
-          references.add(reference)
-        }
-      }
-    }
-
-    const missing: string[] = []
-    for (const reference of references) {
-      const present = await fsp.stat(join(publicDir, reference)).then(() => true, () => false)
-      if (!present) missing.push(reference)
-    }
-    expect(missing).toStrictEqual([])
   })
 })
 
