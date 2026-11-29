@@ -127,6 +127,10 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
+      link: [
+        // TODO: remove once @nuxtjs/plausible adds `crossorigin` to its preconnect
+        { rel: 'preconnect', href: 'https://v.roe.dev', crossorigin: 'anonymous', tagPriority: 'high' },
+      ],
     },
     pageTransition: false,
     layoutTransition: false,
