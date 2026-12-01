@@ -111,6 +111,47 @@ describe('serialiseEditor', () => {
     expect(serialiseEditor(root)).toBe('one\ntwo')
   })
 
+  it('collapses a block that follows text already ending in newlines', () => {
+    const root = editor(r => {
+      r.appendChild(document.createTextNode('one\n\n'))
+      const div = document.createElement('div')
+      div.appendChild(document.createTextNode('two'))
+      r.appendChild(div)
+    })
+    expect(serialiseEditor(root)).toBe('one\n\ntwo')
+  })
+
+  it('drops newlines trailing the last line', () => {
+    const root = editor(r => {
+      r.appendChild(document.createTextNode('one'))
+      const div = document.createElement('div')
+      div.appendChild(document.createElement('br'))
+      r.appendChild(div)
+    })
+    expect(serialiseEditor(root)).toBe('one')
+  })
+
+  it('keeps at most one blank line in pasted text', () => {
+    const root = editor(r => {
+      r.appendChild(document.createTextNode('one\n\n\n\ntwo'))
+    })
+    expect(serialiseEditor(root)).toBe('one\n\ntwo')
+  })
+
+  it('normalises CRLF line endings', () => {
+    const root = editor(r => {
+      r.appendChild(document.createTextNode('one\r\n\r\n\r\ntwo'))
+    })
+    expect(serialiseEditor(root)).toBe('one\n\ntwo')
+  })
+
+  it('keeps spaces at the edges (copy/cut reuses this output)', () => {
+    const root = editor(r => {
+      r.appendChild(document.createTextNode(' one '))
+    })
+    expect(serialiseEditor(root)).toBe(' one ')
+  })
+
   it('handles empty editor', () => {
     const root = editor(() => {})
     expect(serialiseEditor(root)).toBe('')

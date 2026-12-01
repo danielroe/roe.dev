@@ -5,6 +5,7 @@
  * tested against fixtures built with happy-dom; the component holds the
  * editor element, this function holds the rules.
  */
+import { normalisePostText } from '#shared/utils/post-text'
 
 function serialiseNode (node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
@@ -36,5 +37,5 @@ function serialiseNode (node: Node): string {
 export function serialiseEditor (root: HTMLElement): string {
   let out = ''
   for (const node of root.childNodes) out += serialiseNode(node)
-  return out.replace(/^\n+/, '')
+  return normalisePostText(out)
 }

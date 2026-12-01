@@ -10,6 +10,7 @@ import { resolveForPlatform, resolveBluesky } from './ama-mentions'
 import type { EntityLookup } from './ama-mentions'
 import type { ResolvedPost } from './ama-publish'
 import type { EntityRecord } from '#shared/cms/records'
+import { normalisePostText } from '#shared/utils/post-text'
 
 const FOOTER = '\n\nroe.dev/ama\n\n#ama'
 
@@ -43,7 +44,8 @@ export function blueskyThread (
   entities: EntityLookup,
 ): ResolvedPost[] {
   return posts.map((p, i) => {
-    const withFooter = i === posts.length - 1 ? p.text + FOOTER : p.text
+    const text = normalisePostText(p.text)
+    const withFooter = i === posts.length - 1 ? text + FOOTER : text
     return resolveBluesky(withFooter, entities)
   })
 }

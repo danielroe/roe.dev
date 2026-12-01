@@ -21,6 +21,7 @@ import type { DidString, UriString } from '@atproto/lex'
 import type { app } from '@bsky/sdk/lexicons'
 
 import type { EntityRecord } from '#shared/cms/records'
+import { normalisePostText } from '#shared/utils/post-text'
 
 export type Platform = 'bluesky' | 'mastodon' | 'linkedin'
 
@@ -79,7 +80,7 @@ export function resolveForPlatform (
     cursor = t.end
   }
   out += text.slice(cursor)
-  return out.replace(/  +/g, ' ').trim()
+  return normalisePostText(out.replace(/  +/g, ' ').trim())
 }
 
 /**
