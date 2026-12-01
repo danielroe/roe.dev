@@ -93,6 +93,27 @@ function onImageRemoved () {
   imageRemoved.value = true
 }
 
+const imageGenerator = ref<{ generate: () => Promise<void> } | null>(null)
+let generatingImage: Promise<void> | null = null
+
+// Every published post carries the generated card, so capture one when there
+// isn't already a pending image. Parallel publishes share a single capture.
+async function ensureImage (): Promise<void> {
+  if (pendingImage.value) return
+  generatingImage ??= generateImage()
+  await generatingImage
+}
+
+async function generateImage (): Promise<void> {
+  try {
+    await imageGenerator.value?.generate()
+    if (!pendingImage.value) throw new Error('Could not generate the image for this post.')
+  }
+  finally {
+    generatingImage = null
+  }
+}
+
 // Plain-text answer for the video generator + YouTube description, with
 // entity mention placeholders swapped for bare names.
 const plainAnswerForVideo = computed(() => posts.value
@@ -263,6 +284,7 @@ async function publishToPlatform (platform: AmaPlatform, force = false) {
   platformState[platform] = { status: 'publishing' }
 
   try {
+    if (platform !== 'youtubeShorts') await ensureImage()
     const baseBody = {
       ...(await buildPayload()),
       ...(force ? { force: true } : {}),
@@ -397,6 +419,7 @@ async function publishAll () {
     </section>
 
     <AdminAmaImageGenerator
+      ref="imageGenerator"
       :question="question"
       :created-at="createdAt"
       :initial-preview-url="initialImagePreviewUrl"

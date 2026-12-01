@@ -242,6 +242,8 @@ function clear () {
   lastSignature.value = null
   emit('removed')
 }
+
+defineExpose({ generate })
 </script>
 
 <template>
