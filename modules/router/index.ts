@@ -31,7 +31,7 @@ export default defineNuxtModule({
   setup () {
     const nuxt = useNuxt()
     const resolver = createResolver(import.meta.url)
-    nuxt.options.pages = false
+    nuxt.options.pages = { enabled: false }
 
     // https://github.com/nuxt/nuxt/pull/35794
     if (nuxt.options.experimental.payloadExtraction) {
