@@ -77,7 +77,7 @@ describe('project sizes', () => {
     stats.server = await analyzeSizes(['**/*.mjs', '!node_modules'], serverDir)
     expect
       .soft(roundToKilobytes(stats.server.totalBytes, 10))
-      .toMatchInlineSnapshot(`"8870k"`)
+      .toMatchInlineSnapshot(`"8890k"`)
 
     const modules = await analyzeSizes('node_modules/**/*', serverDir)
     const portableModules = await analyzeSizes(
@@ -86,7 +86,7 @@ describe('project sizes', () => {
     )
     expect
       .soft(roundToKilobytes(portableModules.totalBytes, 10))
-      .toMatchInlineSnapshot(`"147280k"`)
+      .toMatchInlineSnapshot(`"450k"`)
 
     const packages = modules.files
       .filter(m => m.endsWith('package.json') && !NATIVE_BINARY_RE.test(m))
@@ -98,7 +98,6 @@ describe('project sizes', () => {
         "@takumi-rs/core",
         "@takumi-rs/helpers",
         "detect-libc",
-        "node",
         "semver",
         "sharp",
       ]

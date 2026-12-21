@@ -232,10 +232,6 @@ export default defineNuxtConfig({
 
   sourcemap: { client: true, server: false },
 
-  future: {
-    compatibilityVersion: 5,
-  },
-
   experimental: {
     viewTransition: true,
   },

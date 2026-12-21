@@ -5,16 +5,8 @@ savePrefix: ''
 shellEmulator: true
 
 minimumReleaseAgeExclude:
-  - '@nuxt/fonts@1.2.1'
-  - fontless@1.4.0
-  - fontaine@1.1.0
-  - '@nuxt/kit@5.0.0-alpha.0'
-  - '@nuxt/nitro-compat@5.0.0-alpha.0'
-  - '@nuxt/nitro-server@5.0.0-alpha.0'
-  - '@nuxt/schema@5.0.0-alpha.0'
-  - '@nuxt/vite-builder@5.0.0-alpha.0'
-  - '@nuxt/vite-server@5.0.0-alpha.0'
-  - nuxt@5.0.0-alpha.0
+  - env-runner@0.3.13
+  - nitro@3.0.261221-rc
 
 overrides:
   # airspace and @atproto/lex each pull their own copy of these; without the
@@ -26,10 +18,8 @@ overrides:
 
 allowBuilds:
   '*': false
-  '@parcel/watcher': false
   core-js: false
   esbuild: false
   sharp: true
   simple-git-hooks: true
   unrs-resolver: false
-  workerd: false
