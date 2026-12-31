@@ -2,6 +2,8 @@
 import { domToBlob } from 'modern-screenshot'
 import { BACKGROUND_STYLES, CUSTOM_EMOJI_PREFIX, DEFAULT_BACKGROUND_STYLE_ID, DEFAULT_GRADIENT_ID, GRADIENT_PRESETS, customEmojiBackgroundId, customGradientSpec, getBackgroundStyle, getForegroundStyle, getImageAltText, parseCustomBackgroundId, parseGradient } from '#shared/cms/backgrounds'
 import { getHumanRelativeDate } from '#shared/cms/date-formatting'
+import { maskForBlur, normaliseRedactionRanges, redactText, segmentRedactedText } from '#shared/cms/redaction'
+import type { RedactionRange } from '#shared/cms/redaction'
 import { ref } from 'vue'
 
 // The blob is held locally until publish time (unreferenced PDS blobs
@@ -16,6 +18,7 @@ interface GeneratedImage {
 const props = defineProps<{
   question: string
   createdAt: string
+  redactions?: readonly RedactionRange[]
   /** Previously-generated image, if any (e.g. when editing an answered AMA). */
   initialPreviewUrl?: string | null
   initialBackgroundStyleId?: string
@@ -95,11 +98,21 @@ watch([customEmoji, gradientSpec], ([emoji, gradient]) => {
   if (!isCustomEmoji.value) return
   backgroundStyleId.value = customEmojiBackgroundId(emoji, gradient)
 })
-const previewAltText = computed(() => getImageAltText(props.question, backgroundStyleId.value))
+const formattedText = computed(() => props.question.trim())
+const normalisedRedactions = computed(() => normaliseRedactionRanges(formattedText.value, props.redactions ?? []))
+const redactedText = computed(() => redactText(formattedText.value, normalisedRedactions.value))
+const renderedSegments = computed(() => segmentRedactedText(formattedText.value, normalisedRedactions.value).map(seg => ({
+  ...seg,
+  displayText: seg.redacted ? maskForBlur(seg.text) : seg.text,
+})))
+const displayTextForMeasure = computed(() => renderedSegments.value.map(s => s.displayText).join(''))
+const redactionSignature = computed(() => normalisedRedactions.value.map(r => `${r.start}-${r.end}`).join(','))
+const currentSignature = computed(() => `${formattedText.value}::${backgroundStyleId.value}::${redactionSignature.value}`)
+
+const previewAltText = computed(() => getImageAltText(redactedText.value, backgroundStyleId.value))
 const foregroundStyle = computed(() => getForegroundStyle(backgroundStyle.value))
 
 const relativeDate = computed(() => getHumanRelativeDate(props.createdAt))
-const formattedText = computed(() => props.question.trim())
 const hasContent = computed(() => Boolean(formattedText.value))
 
 const generating = ref(false)
@@ -132,12 +145,12 @@ onMounted(() => {
   }
 })
 const visualLineCount = ref(1)
-watch([formattedText, backgroundStyleId, visualLineCount], () => nextTick(recalculatePreviewSize))
+watch([displayTextForMeasure, backgroundStyleId, visualLineCount], () => nextTick(recalculatePreviewSize))
 
 // Approximate the wrapped-line count by measuring rendered text into a
 // hidden probe, so the line-number gutter sizes correctly.
 function recalculateLineCount () {
-  if (!formattedText.value) {
+  if (!displayTextForMeasure.value) {
     visualLineCount.value = 1
     return
   }
@@ -157,28 +170,27 @@ function recalculateLineCount () {
     padding: 0;
     margin: 0;
   `
-  probe.textContent = formattedText.value
+  probe.textContent = displayTextForMeasure.value
   document.body.appendChild(probe)
   visualLineCount.value = Math.max(1, Math.ceil(probe.offsetHeight / 32))
   document.body.removeChild(probe)
 }
-watch([formattedText, backgroundStyleId], () => nextTick(recalculateLineCount), { immediate: true })
+watch([displayTextForMeasure, backgroundStyleId], () => nextTick(recalculateLineCount), { immediate: true })
 onMounted(recalculateLineCount)
 
 const lineNumbers = computed(() => Array.from({ length: visualLineCount.value }, (_, i) => (i + 1).toString().padStart(2, ' ')))
 
 // Object URL of the most recently generated blob (or the existing image
-// passed in for an answered AMA). Cleared when the question or
-// background changes so the user is prompted to regenerate.
+// passed in for an answered AMA). Cleared when the question, background, or
+// redactions change so the user is prompted to regenerate.
 const generatedUrl = ref<string | null>(props.initialPreviewUrl ?? null)
-const lastSignature = ref<string | null>(props.initialPreviewUrl ? `${props.question}::${backgroundStyleId.value}` : null)
+const lastSignature = ref<string | null>(props.initialPreviewUrl ? currentSignature.value : null)
 
 onBeforeUnmount(() => {
   if (generatedUrl.value?.startsWith('blob:')) URL.revokeObjectURL(generatedUrl.value)
 })
 
-watch([formattedText, backgroundStyleId], ([question, styleId]) => {
-  const sig = `${question}::${styleId}`
+watch(currentSignature, sig => {
   if (lastSignature.value && lastSignature.value !== sig) {
     if (generatedUrl.value?.startsWith('blob:')) URL.revokeObjectURL(generatedUrl.value)
     generatedUrl.value = null
@@ -191,6 +203,8 @@ async function generate () {
   if (!hasContent.value || !terminalRef.value || generating.value) return
   generating.value = true
   error.value = null
+  const signature = currentSignature.value
+  const styleId = backgroundStyleId.value
   try {
     await nextTick()
 
@@ -217,15 +231,17 @@ async function generate () {
       ? await compressUnderLimit(blob, width, height, BLUESKY_EMBED_MAX_BYTES)
       : blob
 
+    if (currentSignature.value !== signature) return
+
     if (generatedUrl.value?.startsWith('blob:')) URL.revokeObjectURL(generatedUrl.value)
     generatedUrl.value = URL.createObjectURL(finalBlob)
-    lastSignature.value = `${formattedText.value}::${backgroundStyleId.value}`
+    lastSignature.value = signature
 
     emit('generated', {
       blob: finalBlob,
       width,
       height,
-      backgroundStyleId: backgroundStyleId.value,
+      backgroundStyleId: styleId,
     })
   }
   catch (err) {
@@ -504,7 +520,19 @@ defineExpose({ generate })
                     overflowWrap: 'break-word',
                   }"
                 >
-                  {{ formattedText }}
+                  <template
+                    v-for="seg in renderedSegments"
+                    :key="seg.start"
+                  >
+                    <span
+                      v-if="seg.redacted"
+                      :style="{
+                        filter: 'blur(7px)',
+                        userSelect: 'none',
+                      }"
+                    >{{ seg.displayText }}</span>
+                    <span v-else>{{ seg.displayText }}</span>
+                  </template>
                 </div>
               </div>
             </div>
@@ -561,6 +589,16 @@ defineExpose({ generate })
           class="block w-full h-auto"
         >
       </figure>
+    </div>
+
+    <div
+      v-if="hasContent"
+      class="bg-accent p-2 text-xs text-muted flex flex-col gap-1"
+    >
+      <span>Alt text</span>
+      <p class="whitespace-pre-wrap text-primary">
+        {{ previewAltText }}
+      </p>
     </div>
   </section>
 </template>

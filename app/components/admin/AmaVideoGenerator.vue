@@ -47,6 +47,7 @@ onBeforeUnmount(() => {
 const formattedQuestion = computed(() => props.question.trim())
 const formattedAnswer = computed(() => props.answer.trim())
 const hasContent = computed(() => Boolean(formattedQuestion.value && formattedAnswer.value))
+const currentSignature = computed(() => `${formattedQuestion.value}::${formattedAnswer.value}::${props.backgroundStyleId ?? ''}`)
 
 // Deterministic per-character typing delays seeded by the question text
 // so the same question always types at the same speed. ~50ms baseline
@@ -189,7 +190,10 @@ async function refreshPreview () {
   }
 }
 
-watch([formattedQuestion, formattedAnswer, () => props.backgroundStyleId], () => refreshPreview())
+watch([formattedQuestion, formattedAnswer, () => props.backgroundStyleId], () => {
+  if (localVideoUrl.value) clear()
+  refreshPreview()
+})
 onMounted(refreshPreview)
 
 async function generate () {
@@ -198,6 +202,7 @@ async function generate () {
   generating.value = true
   progress.value = 0
   error.value = null
+  const signature = currentSignature.value
 
   // Tear down the looping preview before frame capture.
   if (gsapAnimationRef.value) {
@@ -208,6 +213,8 @@ async function generate () {
   await new Promise(r => setTimeout(r, 100))
 
   try {
+    if (currentSignature.value !== signature) return
+
     const questionLines = [formattedQuestion.value]
     const videoAnswerLines = answerLines.value.map(l => l.text)
 
@@ -221,6 +228,8 @@ async function generate () {
       typingIntervals: typingIntervals.value,
       onProgress: p => { progress.value = Math.round(p * 100) },
     })
+
+    if (currentSignature.value !== signature) return
 
     if (localVideoUrl.value) URL.revokeObjectURL(localVideoUrl.value)
     localVideoUrl.value = URL.createObjectURL(videoBlob)

@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type { AmaPlatforms, AmaPost, AmaPublishedLinks, EntityRecord, StrongRef } from '#shared/cms/records'
+import { addRedactionRange, redactText, removeRedactionRange, segmentRedactedText } from '#shared/cms/redaction'
+import type { RedactionRange } from '#shared/cms/redaction'
+import { getSelectionRangeInElement } from './selection-offsets'
 
 interface EntityEntry {
   rkey: string
@@ -32,6 +35,56 @@ const props = defineProps<{
 
 const FOOTER_PREVIEW_LENGTH = '\n\nroe.dev/ama\n\n#ama'.length
 const BLUESKY_LIMIT = 300
+
+const trimmedQuestion = computed(() => props.question.trim())
+const redactions = ref<RedactionRange[]>([])
+const questionSegments = computed(() => segmentRedactedText(trimmedQuestion.value, redactions.value))
+const redactedQuestion = computed(() => redactText(trimmedQuestion.value, redactions.value))
+
+const questionRef = ref<HTMLParagraphElement | null>(null)
+const pendingSelection = ref<RedactionRange | null>(null)
+
+watch(() => props.question, () => {
+  redactions.value = []
+  pendingSelection.value = null
+})
+
+function syncSelection () {
+  if (!questionRef.value) {
+    pendingSelection.value = null
+    return
+  }
+  pendingSelection.value = getSelectionRangeInElement(questionRef.value, window.getSelection())
+}
+
+onMounted(() => {
+  document.addEventListener('selectionchange', syncSelection)
+  onBeforeUnmount(() => document.removeEventListener('selectionchange', syncSelection))
+})
+
+function blurSelection () {
+  const range = pendingSelection.value
+    ?? (questionRef.value ? getSelectionRangeInElement(questionRef.value, window.getSelection()) : null)
+  if (!range) return
+  redactions.value = addRedactionRange(trimmedQuestion.value, redactions.value, range)
+  pendingSelection.value = null
+  window.getSelection()?.removeAllRanges()
+}
+
+function unblurRange (index: number) {
+  redactions.value = removeRedactionRange(redactions.value, index)
+}
+
+function onRedactedClick (index: number) {
+  const sel = window.getSelection()
+  if (sel && !sel.isCollapsed) return
+  unblurRange(index)
+}
+
+function clearRedactions () {
+  redactions.value = []
+  pendingSelection.value = null
+}
 
 const { data: entities } = useAdminFetch<EntityEntry[]>('/api/admin/entities', { default: () => [] })
 
@@ -240,7 +293,7 @@ function requirePosts (): boolean {
 async function buildPayload (): Promise<Record<string, unknown>> {
   const image = await ensureImageUploaded()
   const payload: Record<string, unknown> = {
-    question: props.question,
+    question: redactedQuestion.value,
     posts: posts.value
       .filter(p => p.text.trim())
       .map(p => ({ text: p.text, mentions: p.mentions })),
@@ -335,11 +388,55 @@ async function publishAll () {
 <template>
   <div class="flex flex-col gap-4">
     <section class="bg-accent p-3">
-      <h2 class="text-sm text-muted mb-1">
-        Question
-      </h2>
-      <p class="whitespace-pre-wrap">
-        {{ question }}
+      <header class="flex flex-wrap items-center gap-2 mb-1">
+        <h2 class="text-sm text-muted">
+          Question
+        </h2>
+        <button
+          type="button"
+          :disabled="!pendingSelection"
+          class="text-xs px-2 py-0.5 transition-colors disabled:opacity-40"
+          :class="pendingSelection ? 'bg-primary text-background hover:bg-primary/90' : 'bg-background text-muted'"
+          @mousedown.prevent
+          @click="blurSelection"
+        >
+          Blur selection
+        </button>
+        <button
+          v-if="redactions.length"
+          type="button"
+          class="text-xs text-muted hover:text-red-500 transition-colors"
+          @click="clearRedactions"
+        >
+          Clear blurs ({{ redactions.length }})
+        </button>
+        <span
+          v-else
+          class="text-xs text-muted"
+        >
+          Select words to blur
+        </span>
+      </header>
+      <p
+        ref="questionRef"
+        class="whitespace-pre-wrap"
+      >
+        <template
+          v-for="seg in questionSegments"
+          :key="`${seg.start}-${seg.redacted}`"
+        >
+          <span
+            v-if="seg.redacted"
+            class="bg-background rounded px-0.5 cursor-pointer blur-[2px] hover:blur-none focus-visible:blur-none transition-[filter]"
+            role="button"
+            tabindex="0"
+            title="Blurred in image and alt text (click to unblur)"
+            @click="onRedactedClick(seg.rangeIndex!)"
+            @keydown.enter.prevent="unblurRange(seg.rangeIndex!)"
+            @keydown.space.prevent="unblurRange(seg.rangeIndex!)"
+          >{{ seg.text }}</span>
+          <span v-else>{{ seg.text }}</span>
+        </template>
       </p>
     </section>
 
@@ -420,18 +517,19 @@ async function publishAll () {
 
     <AdminAmaImageGenerator
       ref="imageGenerator"
-      :question="question"
+      :question="trimmedQuestion"
+      :redactions="redactions"
       :created-at="createdAt"
       :initial-preview-url="initialImagePreviewUrl"
       :initial-background-style-id="initialBackgroundStyleId"
       @generated="onImageGenerated"
       @removed="onImageRemoved"
-      @cleared="pendingImage = null"
+      @cleared="onImageRemoved"
     />
 
     <AdminAmaVideoGenerator
       v-if="platforms.youtubeShorts"
-      :question="question"
+      :question="redactedQuestion"
       :answer="plainAnswerForVideo"
       :background-style-id="pendingImage?.backgroundStyleId ?? initialBackgroundStyleId"
       @generated="pendingVideo = $event"
