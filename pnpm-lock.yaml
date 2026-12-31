@@ -207,8 +207,8 @@ importers:
         specifier: 0.5.21
         version: 0.5.21
       '@bsky/sdk':
-        specifier: 1.5.3
-        version: 1.5.3(@atproto/lex@0.7.1)
+        specifier: 2.0.1
+        version: 2.0.1(@atproto/lex@0.7.1)
       '@comark/vue':
         specifier: 0.9.2
         version: 0.9.2(@nuxt/kit@5.0.0-alpha.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.3.4)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.68.8)(vite@8.4.0)(webpack@5.109.2(cssnano@9.9.0(postcss@8.5.34))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))))(@nuxt/schema@4.7.0)(shiki@4.6.0)(vue@3.5.48(typescript@6.0.3))
@@ -748,11 +748,11 @@ packages:
     resolution: {integrity: sha512-c+xgSWboV2pdwXP67BUWDVRHi2BO5Q3KwxyFVs7taVTY+fsK47/L51ZXQoV9rozHJDNHvJ4v4WEsI/IlxV2l2A==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@bsky/sdk@1.5.3':
-    resolution: {integrity: sha512-Yl9jbGkNyqIbjZUTGEItXIGkfD47v+w7zZMC+Ep1/BDSrAv06+E2BS0D0ooV36GEUPnWWbT/5ZRqXnGkbHGvvA==}
+  '@bsky/sdk@2.0.1':
+    resolution: {integrity: sha512-7HcOYB6Pk/EmmcyiDwhVOTd6pw2N9Sb7f24OH0f12wkfz6yXSez4nxJjUJmYAHMoW8cXk5dqoY4+D8xLTjPomA==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
-      '@atproto/lex': ^0.3.0
+      '@atproto/lex': ^0.8.0
 
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
@@ -8079,7 +8079,7 @@ snapshots:
       '@babel/helper-string-parser': 8.0.6
       '@babel/helper-validator-identifier': 8.0.6
 
-  '@bsky/sdk@1.5.3(@atproto/lex@0.7.1)':
+  '@bsky/sdk@2.0.1(@atproto/lex@0.7.1)':
     dependencies:
       '@atproto-labs/handle-resolver': 0.4.11
       '@atproto/lex': 0.7.1
